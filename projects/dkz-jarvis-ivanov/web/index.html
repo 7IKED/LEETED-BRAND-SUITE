@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DkZ JARVIS</title>
+<style>
+:root{--gruen:#00D084;--rot:#fa1e4e;--cyan:#3fe0d0;--amber:#f5a623;--lila:#9d7bff;
+  --bg:#0e0e10;--glass:rgba(10,26,18,.6);--line:rgba(0,208,132,.25);--txt:#d9efe4;--dim:#6f9484;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,monospace;}
+*{box-sizing:border-box;margin:0}html,body{height:100%}
+body{background:var(--bg);color:var(--txt);font:14px/1.55 var(--mono);overflow:hidden}
+#rain{position:fixed;inset:0;z-index:0;opacity:.5}
+#app{position:relative;z-index:1;height:100%;display:grid;grid-template-columns:1fr 320px;grid-template-rows:auto 1fr auto}
+header{grid-column:1/3;display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(0,208,132,.08),transparent)}
+header .core{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,var(--cyan),var(--gruen));
+  box-shadow:0 0 16px var(--gruen);animation:pulse 2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 26px var(--cyan)}}
+header h1{font-size:15px;letter-spacing:.18em}header .ver{color:var(--dim);font-size:10px}
+#status{margin-left:auto;font-size:11px;color:var(--dim)}
+#status b{color:var(--gruen)}
+main{overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:80%;padding:10px 14px;border-radius:14px;border:1px solid var(--line);font-size:13px;white-space:pre-wrap}
+.msg.user{align-self:flex-end;background:rgba(85,172,238,.10);border-color:rgba(85,172,238,.35)}
+.msg.jarvis{align-self:flex-start;background:rgba(0,208,132,.08)}
+.msg .who{font-size:9px;color:var(--dim);letter-spacing:.14em;margin-bottom:4px}
+.msg .cat{display:inline-block;margin-top:6px;padding:1px 8px;border-radius:999px;font-size:9px;border:1px solid var(--amber);color:var(--amber)}
+aside{border-left:1px solid var(--line);overflow:auto;padding:14px;background:var(--glass);backdrop-filter:blur(6px)}
+aside h3{font-size:10px;letter-spacing:.16em;color:var(--gruen);margin-bottom:10px}
+.snip{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:11px}
+.snip .k{font-size:9px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--cyan)}
+.snip p{color:var(--dim);margin-top:5px;font-size:10px}
+footer{grid-column:1/3;display:flex;gap:10px;align-items:center;padding:12px 18px;border-top:1px solid var(--line)}
+#mic{all:unset;cursor:pointer;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);
+  display:grid;place-items:center;font-size:18px;background:rgba(0,208,132,.1)}
+#mic.rec{border-color:var(--rot);background:rgba(250,30,78,.15);animation:rec .8s infinite}
+@keyframes rec{50%{box-shadow:0 0 16px var(--rot)}}
+#txt{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--txt);
+  font:inherit;font-size:13px;padding:11px 14px}#txt:focus{outline:2px solid var(--gruen)}
+.btn{all:unset;cursor:pointer;padding:9px 15px;border:1px solid var(--line);border-radius:10px;font:inherit;
+  font-size:12px;color:var(--txt);background:rgba(0,208,132,.1)}.btn:hover{background:rgba(0,208,132,.2)}
+label.chk{font-size:11px;color:var(--dim);display:flex;align-items:center;gap:5px;cursor:pointer}
+.cfg{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.cfg label{font-size:10px;color:var(--dim);display:block;margin:8px 0 3px}
+.cfg input,.cfg select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;color:var(--txt);font:inherit;font-size:11px;padding:6px 8px}
+@media (prefers-reduced-motion:reduce){header .core,#mic.rec{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="rain" aria-hidden="true"></canvas>
+<div id="app">
+  <header>
+    <div class="core"></div><h1>DkZ · JARVIS</h1><span class="ver">Ivanov-Fusion · v1.01.2_05</span>
+    <div id="status">TTS: <b id="ttsmode">–</b> · STT: <b id="sttmode">Web Speech</b></div>
+  </header>
+  <main id="chat"></main>
+  <aside>
+    <h3>◈ SNIPPETS (LIVE)</h3><div id="snips"></div>
+    <div class="cfg">
+      <h3>◈ EINSTELLUNGEN</h3>
+      <label>Provider</label>
+      <select id="cfg-provider"><option value="anthropic">Anthropic</option><option value="ollama">Ollama (Lokal)</option></select>
+      <label>Anthropic-Modell</label><input id="cfg-model" value="claude-sonnet-5">
+      <label>Ollama-Modell</label><input id="cfg-ollama-model" value="deepseek-coder-v2:16b">
+      <label>TTS-Backend</label>
+      <select id="cfg-tts"><option value="auto">auto (Voicebox → Browser)</option>
+        <option value="voicebox">nur Voicebox</option><option value="browser">nur Browser</option></select>
+      <label>Voicebox-URL</label><input id="cfg-vb" value="http://127.0.0.1:17493">
+      <button class="btn" id="cfg-save" style="margin-top:10px">Speichern</button>
+    </div>
+  </aside>
+  <footer>
+    <button id="mic" title="Sprechen (Web Speech API)">🎙</button>
+    <input id="txt" placeholder="Sprich oder tippe … (Enter sendet)">
+    <label class="chk"><input type="checkbox" id="research"> Web-Recherche</label>
+    <button class="btn" id="send">Senden ▸</button>
+  </footer>
+</div>
+<script>
+"use strict";
+/* Matrix-Rain */
+const rain=document.getElementById("rain"),rc=rain.getContext("2d");let cols=[],fs=15;
+function rs(){rain.width=innerWidth;rain.height=innerHeight;cols=Array(Math.ceil(innerWidth/fs)).fill(0)}
+rs();addEventListener("resize",rs);const GLY="ｱｲｳｴｵ01<>+=*#DKZ777";
+setInterval(()=>{rc.fillStyle="rgba(14,14,16,.12)";rc.fillRect(0,0,rain.width,rain.height);rc.font=fs+"px monospace";
+  cols.forEach((y,i)=>{rc.fillStyle="rgba(0,208,132,.55)";rc.fillText(GLY[Math.random()*GLY.length|0],i*fs,y*fs);
+    cols[i]=y*fs>rain.height&&Math.random()>.975?0:y+1})},60);
+
+const chat=document.getElementById("chat"),snips=document.getElementById("snips");
+let history=[];
+function bubble(who,text,cat){const d=document.createElement("div");d.className="msg "+(who==="Du"?"user":"jarvis");
+  d.innerHTML=`<div class="who">${who}</div>${text.replace(/</g,"&lt;")}`+(cat?`<span class="cat">${cat}</span>`:"");
+  chat.append(d);chat.scrollTop=chat.scrollHeight;return d}
+
+/* TTS-Wiedergabe: Voicebox-Audio oder Browser-Synthese */
+function speak(tts){
+  document.getElementById("ttsmode").textContent=tts.mode;
+  if(tts.mode==="voicebox"&&tts.audio_base64){
+    const a=new Audio("data:"+(tts.mime||"audio/wav")+";base64,"+tts.audio_base64);a.play().catch(()=>browserTTS(tts.text))}
+  else if(tts.mode==="voicebox_url"&&tts.audio_url){new Audio(tts.audio_url).play().catch(()=>{})}
+  else browserTTS(tts.text||"");
+}
+function browserTTS(t){if(!t||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);
+  u.lang="de-DE";u.rate=1;speechSynthesis.speak(u)}
+
+async function send(text){
+  text=(text||document.getElementById("txt").value).trim();if(!text)return;
+  document.getElementById("txt").value="";bubble("Du",text);
+  history.push({role:"user",content:text});
+  const jd=bubble("JARVIS","…");
+  try{
+    const r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({messages:history,research:document.getElementById("research").checked})});
+    const d=await r.json();
+    jd.querySelector(".who").insertAdjacentHTML("afterend"," ");
+    jd.innerHTML=`<div class="who">JARVIS</div>${d.answer.replace(/</g,"&lt;")}`+
+      (d.snippet?`<span class="cat">${d.snippet.kategorie}</span>`:"");
+    history.push({role:"assistant",content:d.answer});
+    if(d.tts)speak(d.tts);
+    loadSnips();
+  }catch(e){jd.innerHTML=`<div class="who">JARVIS</div>⚠ Verbindungsfehler: ${e.message}`}
+}
+document.getElementById("send").onclick=()=>send();
+document.getElementById("txt").addEventListener("keydown",e=>{if(e.key==="Enter")send()});
+
+/* Web Speech API (STT) – genau wie im Video */
+let rec=null,recording=false;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){rec=new SR();rec.lang="de-DE";rec.interimResults=false;rec.continuous=false;
+  rec.onresult=e=>{const t=e.results[0][0].transcript;send(t)};
+  rec.onend=()=>{recording=false;document.getElementById("mic").classList.remove("rec")};
+  rec.onerror=()=>{recording=false;document.getElementById("mic").classList.remove("rec")};
+}else{document.getElementById("sttmode").textContent="nicht verfügbar"}
+document.getElementById("mic").onclick=()=>{if(!rec)return;
+  if(recording){rec.stop();return}recording=true;document.getElementById("mic").classList.add("rec");rec.start()};
+
+/* Snippet-Board */
+async function loadSnips(){try{const r=await fetch("/api/snippets");const d=await r.json();
+  snips.innerHTML=d.map(s=>`<div class="snip"><span class="k">${s.kategorie}</span><p>${(s.vorschau||"").replace(/</g,"&lt;")}</p></div>`).join("")||'<p style="color:var(--dim);font-size:11px">Noch keine Snippets.</p>'}catch{}}
+
+/* Config */
+async function loadCfg(){try{const c=await(await fetch("/api/config")).json();
+  document.getElementById("cfg-provider").value=c.provider||"ollama";
+  document.getElementById("cfg-model").value=c.model||"claude-sonnet-5";
+  document.getElementById("cfg-ollama-model").value=c.ollama_model||"deepseek-coder-v2:16b";
+  document.getElementById("cfg-tts").value=c.tts_backend||"auto";
+  document.getElementById("cfg-vb").value=c.voicebox_url||"";}catch{}}
+document.getElementById("cfg-save").onclick=async()=>{
+  await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({provider:document.getElementById("cfg-provider").value,
+      model:document.getElementById("cfg-model").value,
+      ollama_model:document.getElementById("cfg-ollama-model").value,
+      tts_backend:document.getElementById("cfg-tts").value,
+      voicebox_url:document.getElementById("cfg-vb").value})});
+  bubble("JARVIS","Einstellungen gespeichert.")};
+
+loadSnips();loadCfg();
+bubble("JARVIS","Guten Tag, Albi. Jarvis ist bereit — sprich über das Mikrofon oder tippe. Alles, was du sagst, wird automatisch als Snippet einsortiert.");
+</script>
+</body>
+</html>

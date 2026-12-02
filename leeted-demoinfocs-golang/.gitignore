@@ -1,0 +1,9 @@
+# Test binary
+demoinfocs-golang.test
+demoinfocs-golang.test.exe
+.idea/
+*.log
+log.*
+coverage.*
+*.out
+demoinfocs.test

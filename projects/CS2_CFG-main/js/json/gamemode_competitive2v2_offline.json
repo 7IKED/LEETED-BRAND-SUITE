@@ -1,0 +1,20 @@
+var cvarsData_competitive2v2_offline = [
+    {
+        normalName: "Bot Quota",
+        cvarName: "bot_quota",
+        defaultValue: "4",
+        comment: "",
+        category: "bot",
+        enableTooltip: false,
+        description: ''
+    },
+    {
+        normalName: "Bot Quota Mode",
+        cvarName: "bot_quota_mode",
+        defaultValue: "fill",
+        comment: "",
+        category: "bot",
+        enableTooltip: false,
+        description: ''
+    },
+];

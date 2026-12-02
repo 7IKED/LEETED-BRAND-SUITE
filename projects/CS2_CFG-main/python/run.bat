@@ -1,0 +1,1 @@
+python commands.py input.cfg output.json
